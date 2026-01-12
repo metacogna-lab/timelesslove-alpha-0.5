@@ -1,0 +1,38 @@
+version: "3.9"
+
+services:
+  backend:
+    container_name: timelesslove-backend
+    build:
+      context: ../backend
+      dockerfile: ../init/docker/backend.Dockerfile
+      args:
+        POETRY_VERSION: ${POETRY_VERSION:-1.8.3}
+    env_file:
+      - ./env/backend.env
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+
+  frontend:
+    container_name: timelesslove-frontend
+    build:
+      context: ../frontend
+      dockerfile: ../init/docker/frontend.Dockerfile
+    env_file:
+      - ./env/frontend.env
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  proxy:
+    container_name: timelesslove-proxy
+    image: nginx:1.25-alpine
+    depends_on:
+      - backend
+      - frontend
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "${PUBLIC_PORT:-80}:80"
+    restart: unless-stopped

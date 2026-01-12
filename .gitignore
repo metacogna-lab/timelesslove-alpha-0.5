@@ -1,0 +1,17 @@
+# Infra/deployment
+# Infra/deployment
+init/env/*.env
+init/terraform/.terraform/
+init/terraform/.terraform.lock.hcl
+init/terraform/terraform.tfstate*
+init/terraform/*.tfvars
+
+# Backend artefacts
+backend/venv/
+backend/dist/
+backend/demo-frontend/node_modules/
+backend/.coverage
+backend/.pytest_cache/
+backend/__pycache__/
+backend/*.pyc
+backend/timeless_love_backend.egg-info/

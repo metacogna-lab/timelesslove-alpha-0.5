@@ -1,0 +1,67 @@
+# Docker Compose v2 - version attribute not needed
+services:
+  backend:
+    container_name: timelesslove-backend-dev
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    # Optional env_file - gracefully handles missing file
+    # env_file:
+    #  - ./.env.local
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ENVIRONMENT=development
+      - DEBUG=true
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount source code for hot-reload
+      - ./backend/app:/app/app
+      - ./backend/adapters:/app/adapters
+      - ./backend/tests:/app/tests
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    restart: unless-stopped
+    networks:
+      - timelesslove-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  frontend:
+    container_name: timelesslove-frontend-dev
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    # Optional env_file - gracefully handles missing file
+    #env_file:
+    # - ./.env.local
+    environment:
+      - NODE_ENV=development
+      - API_URL=http://backend:8000
+    ports:
+      - "3000:3000"
+    volumes:
+      # Mount source code for hot-reload
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - timelesslove-network
+    # Simple health check for Bun server (skip if curl not available)
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/ || exit 0"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+networks:
+  timelesslove-network:
+    driver: bridge
+

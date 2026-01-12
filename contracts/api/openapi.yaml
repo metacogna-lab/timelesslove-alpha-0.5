@@ -1,0 +1,1079 @@
+openapi: 3.0.3
+info:
+  title: Timeless Love API
+  version: 1.0.0
+  description: >
+    Canonical HTTP API contract for the Timeless Love platform. The API is considered
+    immutable—breaking changes require a new major version of this document and
+    explicit migration guidance.
+servers:
+  - url: https://api.timelesslove.com
+    description: Production
+  - url: https://staging.api.timelesslove.com
+    description: Staging
+tags:
+  - name: Auth
+  - name: Invites
+  - name: Memories
+  - name: Storage
+  - name: Feed
+  - name: Analytics
+  - name: Health
+paths:
+  /api/v1/health:
+    get:
+      tags: [Health]
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+  /api/v1/auth/register/adult:
+    post:
+      tags: [Auth]
+      summary: Register an adult and create a family unit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterAdultRequest'
+      responses:
+        '201':
+          description: Adult registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticatedUser'
+        '409':
+          description: Email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/auth/register/teen:
+    post:
+      tags: [Auth]
+      summary: Register a teen using an invite token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterTeenRequest'
+      responses:
+        '201':
+          description: Teen registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticatedUser'
+        '400':
+          description: Invalid invite token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/auth/register/child:
+    post:
+      tags: [Auth]
+      summary: Register a child profile using an invite token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterChildRequest'
+      responses:
+        '201':
+          description: Child profile registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          description: Invalid invite token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login via email/password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticatedUser'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Refresh an access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+              required: [refreshToken]
+      responses:
+        '200':
+          description: Token refreshed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+        '401':
+          description: Invalid refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/auth/provision-child:
+    post:
+      tags: [Auth]
+      summary: Provision a child account and return temporary credentials
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                birthdate:
+                  type: string
+                  format: date
+              required: [displayName, birthdate]
+      responses:
+        '201':
+          description: Child provisioned
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profile:
+                    $ref: '#/components/schemas/UserProfile'
+                  credentials:
+                    type: object
+                    properties:
+                      email:
+                        type: string
+                        format: email
+                      password:
+                        type: string
+                required: [profile, credentials]
+        '403':
+          description: Not permitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/auth/register-pet:
+    post:
+      tags: [Auth]
+      summary: Register a pet profile owned by the current family
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                animalType:
+                  type: string
+                avatarUrl:
+                  type: string
+              required: [displayName, animalType]
+      responses:
+        '201':
+          description: Pet created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+  /api/v1/invites:
+    get:
+      tags: [Invites]
+      summary: List invites created by the current user
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: List of invites
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteListResponse'
+    post:
+      tags: [Invites]
+      summary: Create an invite
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                role:
+                  $ref: '#/components/schemas/InviteRole'
+                expiresInDays:
+                  type: integer
+                  minimum: 1
+                  maximum: 30
+              required: [email, role]
+      responses:
+        '201':
+          description: Invite created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+  /api/v1/invites/{token}:
+    get:
+      tags: [Invites]
+      summary: Inspect an invite by token
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Invite details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+        '404':
+          description: Invite not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      tags: [Invites]
+      summary: Accept an invite
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        description: Optional additional payload (e.g., teen password). Leave empty for invites that redirect to auth endpoints.
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '204':
+          description: Invite accepted
+        '400':
+          description: Invite invalid or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/memories:
+    get:
+      tags: [Memories]
+      summary: List memories visible to the current user
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: tag
+          in: query
+          schema:
+            type: string
+        - name: fromDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: toDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: visibility
+          in: query
+          schema:
+            $ref: '#/components/schemas/MemoryVisibility'
+      responses:
+        '200':
+          description: Memories
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryListResponse'
+    post:
+      tags: [Memories]
+      summary: Create a memory record and link uploaded media
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemoryCreateRequest'
+      responses:
+        '201':
+          description: Memory created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Memory'
+  /api/v1/memories/{memoryId}:
+    get:
+      tags: [Memories]
+      summary: Fetch a memory
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MemoryIdParam'
+      responses:
+        '200':
+          description: Memory
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Memory'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    patch:
+      tags: [Memories]
+      summary: Update memory metadata
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MemoryIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemoryUpdateRequest'
+      responses:
+        '200':
+          description: Memory updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Memory'
+    delete:
+      tags: [Memories]
+      summary: Delete a memory
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MemoryIdParam'
+      responses:
+        '204':
+          description: Deleted
+  /api/v1/storage/upload-url:
+    post:
+      tags: [Storage]
+      summary: Request a signed upload URL
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorageSignedUrlRequest'
+      responses:
+        '200':
+          description: Signed PUT URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorageSignedUrlResponse'
+  /api/v1/storage/access-url:
+    post:
+      tags: [Storage]
+      summary: Request a signed download URL
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                path:
+                  type: string
+                expiresInSeconds:
+                  type: integer
+                  minimum: 30
+                  maximum: 3600
+              required: [path]
+      responses:
+        '200':
+          description: Signed GET URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorageSignedUrlResponse'
+  /api/v1/feed:
+    get:
+      tags: [Feed]
+      summary: Rich feed with scoring and reactions
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [recent, popular]
+        - name: includeMetrics
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Feed items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryListResponse'
+  /api/v1/feed/reactions:
+    post:
+      tags: [Feed]
+      summary: Add or replace a reaction on a memory
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                memoryId:
+                  type: string
+                type:
+                  $ref: '#/components/schemas/ReactionType'
+              required: [memoryId, type]
+      responses:
+        '201':
+          description: Reaction created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reaction'
+  /api/v1/feed/reactions/{reactionId}:
+    delete:
+      tags: [Feed]
+      summary: Remove a reaction
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: reactionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Reaction removed
+  /api/v1/feed/comments:
+    post:
+      tags: [Feed]
+      summary: Create a threaded comment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                memoryId:
+                  type: string
+                body:
+                  type: string
+                parentId:
+                  type: string
+              required: [memoryId, body]
+      responses:
+        '201':
+          description: Comment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+  /api/v1/feed/comments/{memoryId}:
+    get:
+      tags: [Feed]
+      summary: List threaded comments for a memory
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: memoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Comments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Comment'
+  /api/v1/feed/comments/{commentId}:
+    delete:
+      tags: [Feed]
+      summary: Delete a comment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Comment removed
+  /api/v1/analytics/events:
+    post:
+      tags: [Analytics]
+      summary: Submit an analytics event
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyticsEvent'
+      responses:
+        '202':
+          description: Event accepted
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    CursorParam:
+      name: cursor
+      in: query
+      schema:
+        type: string
+      description: Cursor for pagination
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+      description: Page size
+    MemoryIdParam:
+      name: memoryId
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    UserRole:
+      type: string
+      enum: [ADULT, TEEN, CHILD, GRANDPARENT, PET]
+    InviteRole:
+      allOf:
+        - $ref: '#/components/schemas/UserRole'
+      description: Roles allowed for invites (adults create invites for non-adult roles)
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        supabaseAuthId:
+          type: string
+        familyUnitId:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        displayName:
+          type: string
+        email:
+          type: string
+          format: email
+        avatarUrl:
+          type: string
+        timezone:
+          type: string
+        preferences:
+          type: object
+          additionalProperties: {}
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - supabaseAuthId
+        - familyUnitId
+        - role
+        - displayName
+        - email
+        - createdAt
+        - updatedAt
+    AuthTokens:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+        refreshExpiresIn:
+          type: integer
+      required: [accessToken, refreshToken, tokenType, expiresIn, refreshExpiresIn]
+    AuthenticatedUser:
+      type: object
+      properties:
+        profile:
+          $ref: '#/components/schemas/UserProfile'
+        tokens:
+          $ref: '#/components/schemas/AuthTokens'
+      required: [profile, tokens]
+    RegisterAdultRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        displayName:
+          type: string
+        familyName:
+          type: string
+        timezone:
+          type: string
+      required: [email, password, displayName, familyName]
+    RegisterTeenRequest:
+      type: object
+      properties:
+        inviteToken:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        displayName:
+          type: string
+      required: [inviteToken, email, password, displayName]
+    RegisterChildRequest:
+      type: object
+      properties:
+        inviteToken:
+          type: string
+        displayName:
+          type: string
+        birthdate:
+          type: string
+          format: date
+      required: [inviteToken, displayName, birthdate]
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+      required: [email, password]
+    Invite:
+      type: object
+      properties:
+        id:
+          type: string
+        token:
+          type: string
+        invitedEmail:
+          type: string
+          format: email
+        familyUnitId:
+          type: string
+        role:
+          $ref: '#/components/schemas/InviteRole'
+        status:
+          type: string
+          enum: [PENDING, ACCEPTED, EXPIRED, REVOKED]
+        expiresAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - token
+        - invitedEmail
+        - familyUnitId
+        - role
+        - status
+        - expiresAt
+        - createdBy
+        - createdAt
+    InviteListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invite'
+        nextCursor:
+          type: string
+        prevCursor:
+          type: string
+      required: [items]
+    ReactionType:
+      type: string
+      enum: [HEART, HUG, LAUGH, TEAR, WOW]
+    Reaction:
+      type: object
+      properties:
+        id:
+          type: string
+        memoryId:
+          type: string
+        userId:
+          type: string
+        type:
+          $ref: '#/components/schemas/ReactionType'
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, memoryId, userId, type, createdAt]
+    ReactionSummary:
+      type: object
+      properties:
+        total:
+          type: integer
+        breakdown:
+          type: object
+          additionalProperties:
+            type: integer
+        viewerReaction:
+          $ref: '#/components/schemas/Reaction'
+      required: [total, breakdown]
+    Comment:
+      type: object
+      properties:
+        id:
+          type: string
+        memoryId:
+          type: string
+        userId:
+          type: string
+        body:
+          type: string
+        parentId:
+          type: string
+        path:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+      required: [id, memoryId, userId, body, path, createdAt, updatedAt]
+    MemoryMediaStatus:
+      type: string
+      enum: [PENDING, PROCESSING, COMPLETED, FAILED]
+    MemoryMedia:
+      type: object
+      properties:
+        id:
+          type: string
+        memoryId:
+          type: string
+        path:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+        durationSeconds:
+          type: number
+        thumbnailPath:
+          type: string
+        status:
+          $ref: '#/components/schemas/MemoryMediaStatus'
+        metadata:
+          type: object
+          additionalProperties: {}
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - memoryId
+        - path
+        - mimeType
+        - sizeBytes
+        - status
+        - createdAt
+        - updatedAt
+    MemoryVisibility:
+      type: string
+      enum: [FAMILY, ADULTS, PRIVATE]
+    Memory:
+      type: object
+      properties:
+        id:
+          type: string
+        familyUnitId:
+          type: string
+        authorId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        capturedAt:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            type: string
+        visibility:
+          $ref: '#/components/schemas/MemoryVisibility'
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemoryMedia'
+        reactions:
+          $ref: '#/components/schemas/ReactionSummary'
+        commentsCount:
+          type: integer
+        processingStatus:
+          type: string
+          enum: [PENDING, PROCESSING, COMPLETED]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - familyUnitId
+        - authorId
+        - title
+        - capturedAt
+        - tags
+        - visibility
+        - media
+        - reactions
+        - commentsCount
+        - processingStatus
+        - createdAt
+        - updatedAt
+    MemoryCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        capturedAt:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            type: string
+        visibility:
+          $ref: '#/components/schemas/MemoryVisibility'
+        media:
+          type: array
+          items:
+            type: object
+            properties:
+              path:
+                type: string
+              mimeType:
+                type: string
+              sizeBytes:
+                type: integer
+            required: [path, mimeType, sizeBytes]
+      required: [title, capturedAt, tags, visibility, media]
+    MemoryUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        capturedAt:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            type: string
+        visibility:
+          $ref: '#/components/schemas/MemoryVisibility'
+    MemoryListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Memory'
+        nextCursor:
+          type: string
+        prevCursor:
+          type: string
+      required: [items]
+    StorageSignedUrlRequest:
+      type: object
+      properties:
+        path:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+        expiresInSeconds:
+          type: integer
+      required: [path, mimeType, sizeBytes]
+    StorageSignedUrlResponse:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        path:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        method:
+          type: string
+          enum: [GET, PUT]
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+      required: [url, path, expiresAt, method]
+    AnalyticsEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        userId:
+          type: string
+        familyUnitId:
+          type: string
+        payload:
+          type: object
+          additionalProperties: {}
+        createdAt:
+          type: string
+          format: date-time
+      required: [name, userId, familyUnitId, payload]
+    ApiError:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: {}
+        traceId:
+          type: string
+      required: [code, message]

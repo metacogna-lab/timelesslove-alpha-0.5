@@ -1,0 +1,15 @@
+{
+  "name": "timelesslove-contracts",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Shared contracts validation tooling for Timeless Love",
+  "scripts": {
+    "lint:contracts": "spectral lint contracts/api/openapi.yaml",
+    "check:types": "tsc --pretty false --project contracts/tsconfig.json",
+    "ci": "npm run lint:contracts && npm run check:types"
+  },
+  "devDependencies": {
+    "@stoplight/spectral-cli": "^6.11.1",
+    "typescript": "^5.7.2"
+  }
+}
