@@ -1,13 +1,12 @@
-# Docker Compose v2 - version attribute not needed
+# Docker Compose development configuration for Timeless Love
 services:
   backend:
     container_name: timelesslove-backend-dev
     build:
       context: ./backend
       dockerfile: Dockerfile
-    # Optional env_file - gracefully handles missing file
-    # env_file:
-    #  - ./.env.local
+    env_file:
+      - ./backend/.env
     environment:
       - PYTHONUNBUFFERED=1
       - ENVIRONMENT=development
@@ -35,12 +34,9 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    # Optional env_file - gracefully handles missing file
-    #env_file:
-    # - ./.env.local
     environment:
-      - NODE_ENV=development
-      - API_URL=http://backend:8000
+      - PORT=3000
+      - BACKEND_URL=http://backend:8000
     ports:
       - "3000:3000"
     volumes:
@@ -53,7 +49,6 @@ services:
     restart: unless-stopped
     networks:
       - timelesslove-network
-    # Simple health check for Bun server (skip if curl not available)
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:3000/ || exit 0"]
       interval: 30s

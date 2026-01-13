@@ -10,15 +10,31 @@ services:
     ports:
       - "8000:8000"
     restart: unless-stopped
+    networks:
+      - timelesslove-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     environment:
-      - PORT=4173
+      - PORT=3000
+      - BACKEND_URL=http://backend:8000
     ports:
-      - "4173:4173"
+      - "3000:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
+    networks:
+      - timelesslove-network
+
+networks:
+  timelesslove-network:
+    driver: bridge
