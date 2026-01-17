@@ -1,32 +1,29 @@
 # syntax=docker/dockerfile:1.6
-FROM python:3.11-slim AS runtime
-
-ARG POETRY_VERSION=1.8.3
+FROM python:3.13-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
     BACKEND_PORT=8000
 
 WORKDIR /app
 
+# Install system dependencies
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential libpq-dev ffmpeg curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY . /app
+# Install uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+RUN chmod +x /usr/local/bin/uv
 
-RUN python -m pip install --upgrade pip \
-    && if [ -f "pyproject.toml" ]; then \
-        pip install "poetry==${POETRY_VERSION}" \
-        && poetry config virtualenvs.create false \
-        && poetry install --no-interaction --no-root --only main; \
-    elif [ -f "requirements.txt" ]; then \
-        pip install -r requirements.txt; \
-    else \
-        echo "No pyproject.toml or requirements.txt found in backend/ directory" >&2 \
-        && exit 1; \
-    fi
+# Copy dependency files
+COPY pyproject.toml uv.lock requirements.txt* ./
+
+# Install Python dependencies using uv
+RUN uv pip install --system --no-cache -r requirements.txt
+
+# Copy application source
+COPY . /app
 
 EXPOSE 8000
 
